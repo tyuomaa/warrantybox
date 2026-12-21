@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from typing import Any
+import datetime
 import random
 
 
@@ -127,3 +128,74 @@ def sample_records(
 
     rng = random.Random(seed)
     return [records[i] for i in range(len(records)) if rng.random() < count / len(records)]
+
+
+def due_soon(records: list, days: int = 7) -> list:
+    """Возвращает записи, срок действия гарантии которых наступит скоро.
+
+    Срок считается наступившим, если он начинается не позже ``days`` дней
+    с момента "сегодня" и не в прошлом. Начало срока — это дата покупки
+    плюс ``warranty_months`` месяцев.
+
+    Параметры
+    ----------
+    records:
+        Итоговый список записей для проверки.
+
+    days:
+        Окно в днях, в течение которого срок должен наступить. По умолчанию
+        ``7``.
+
+    Возвращает
+    ----------
+    list:
+        Отфильтрованный список записей, срок которых наступает скоро.
+
+    Исключения
+    ----------
+    TypeError
+        Если ``records`` не является ``list``.
+
+    ValueError
+        Если ``days`` меньше нуля или больше ``RECORD_FIELDS`` не является
+        ``tuple``.
+
+    Примеры
+    ----------
+    >>> import datetime
+    >>> today = datetime.date.today()
+    >>> records = [{"item": "Телефон", "purchased": str(today), "warranty_months": 1, "store": "М"}]
+    >>> due_soon(records, days=30)
+    [{'item': 'Телефон', 'purchased': ..., 'warranty_months': 1, 'store': 'М'}]
+    """
+    if not isinstance(records, list):
+        raise TypeError(
+            f"due_soon ожидает list, а получил: {type(records).__name__}"
+        )
+
+    if not isinstance(days, int) or isinstance(days, bool) or days < 0:
+        raise ValueError(f"days должен быть неотрицательным целым, а получен: {days!r}")
+
+    today = datetime.date.today()
+    result = []
+
+    for record in records:
+        if not isinstance(record, dict):
+            raise TypeError(
+                f"Запись должна быть dict, а получена: {type(record).__name__}"
+            )
+
+        try:
+            start = datetime.date.fromisoformat(record["purchased"])
+            months = int(record["warranty_months"])
+        except (KeyError, TypeError, ValueError) as exc:
+            raise ValueError(
+                f"Недопустимые данные в записи: {exc}"
+            ) from exc
+
+        end = start + datetime.timedelta(days=365 * months // 12)
+
+        if today <= end <= today + datetime.timedelta(days=days):
+            result.append(record)
+
+    return result
